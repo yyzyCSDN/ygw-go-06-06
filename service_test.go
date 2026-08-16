@@ -54,3 +54,42 @@ func TestExpiredLeaseIsSweptAndUnmounted(t *testing.T) {
 		t.Fatalf("unexpected sweep result: %v", released)
 	}
 }
+
+func TestListResultDoesNotPolluteStoredVolumeLabels(t *testing.T) {
+	now := time.Unix(300, 0)
+	service := NewService(func() time.Time { return now })
+	service.SetQuota("worker", 100)
+	if err := service.Provision(context.Background(), Volume{
+		ID:         "vol-tags",
+		CapacityMB: 64,
+		State:      StateAvailable,
+		Labels:     map[string]string{"env": "prod", "team": "core"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Resource page lists volumes and rewrites tags on the result for filtering/display.
+	volumes, err := service.store.List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range volumes {
+		volumes[i].Labels["env"] = "filtered"
+		volumes[i].Labels["display"] = "page"
+	}
+
+	// Querying the same volume by id must still report the original stored labels.
+	again, err := service.Volume(context.Background(), "vol-tags")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Labels["env"] != "prod" {
+		t.Fatalf("stored labels polluted through list result: %+v", again.Labels)
+	}
+	if again.Labels["team"] != "core" {
+		t.Fatalf("stored labels polluted through list result: %+v", again.Labels)
+	}
+	if _, leaked := again.Labels["display"]; leaked {
+		t.Fatalf("list-only label leaked into stored volume: %+v", again.Labels)
+	}
+}

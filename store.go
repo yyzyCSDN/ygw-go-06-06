@@ -60,7 +60,7 @@ func (s *Store) List(ctx context.Context) ([]Volume, error) {
 	defer s.mu.RUnlock()
 	volumes := make([]Volume, 0, len(s.volumes))
 	for _, volume := range s.volumes {
-		volumes = append(volumes, volume)
+		volumes = append(volumes, volume.Clone())
 	}
 	sort.Slice(volumes, func(i, j int) bool { return volumes[i].ID < volumes[j].ID })
 	return volumes, nil
