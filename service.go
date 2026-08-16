@@ -59,7 +59,6 @@ func (s *Service) Mount(ctx context.Context, lease Lease, path string) error {
 	if err := s.mounts.Mount(ctx, lease, path); err != nil {
 		return err
 	}
-	defer s.mounts.Unmount(volume.ID)
 	volume.State = StateMounted
 	if err := s.store.Put(ctx, volume); err != nil {
 		s.mounts.Unmount(volume.ID)
