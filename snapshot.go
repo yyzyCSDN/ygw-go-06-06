@@ -10,7 +10,7 @@ type Snapshot struct {
 }
 
 func Summarize(volumes []Volume) Snapshot {
-	snapshot := Snapshot{}
+	snapshot := Snapshot{ByOwnerMB: make(map[string]int64)}
 	for _, volume := range volumes {
 		snapshot.TotalMB += volume.CapacityMB
 		snapshot.UsedMB += volume.UsedMB
@@ -23,9 +23,6 @@ func Summarize(volumes []Volume) Snapshot {
 			snapshot.Mounted++
 		}
 		if volume.Owner != "" {
-			if snapshot.ByOwnerMB == nil {
-				snapshot.ByOwnerMB = make(map[string]int64)
-			}
 			snapshot.ByOwnerMB[volume.Owner] += volume.CapacityMB
 		}
 	}
