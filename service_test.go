@@ -2,6 +2,8 @@ package tempvolume
 
 import (
 	"context"
+	"errors"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -52,5 +54,28 @@ func TestExpiredLeaseIsSweptAndUnmounted(t *testing.T) {
 	}
 	if len(released) != 1 || released[0] != lease.VolumeID {
 		t.Fatalf("unexpected sweep result: %v", released)
+	}
+}
+
+func TestRejectedReleaseKeepsActiveMount(t *testing.T) {
+	service := NewService(time.Now)
+	if err := service.Provision(context.Background(), Volume{ID: "vol-rejected-release", CapacityMB: 64}); err != nil {
+		t.Fatal(err)
+	}
+	lease, err := service.Acquire(context.Background(), "worker", 32, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/tmp/active"
+	if err := service.Mount(context.Background(), lease, path); err != nil {
+		t.Fatal(err)
+	}
+	stale := lease
+	stale.Token = "wrong-token"
+	if err := service.Release(context.Background(), stale); !errors.Is(err, ErrInvalidLease) {
+		t.Fatalf("expected invalid lease, got %v", err)
+	}
+	if mounted, ok := service.MountPath(lease.VolumeID); !ok || mounted != filepath.Clean(path) {
+		t.Fatalf("rejected release removed active mount: path=%q ok=%v", mounted, ok)
 	}
 }
