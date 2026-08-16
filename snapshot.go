@@ -10,7 +10,11 @@ type Snapshot struct {
 }
 
 func Summarize(volumes []Volume) Snapshot {
-	snapshot := Snapshot{}
+	// ByOwnerMB is allocated up front so an empty snapshot (no volumes, or only
+	// ownerless volumes) stays safe to read from and extend — writing a preview
+	// entry must never panic on a nil map. A fresh map is created per call, so
+	// returned snapshots never share state with each other or the service.
+	snapshot := Snapshot{ByOwnerMB: make(map[string]int64)}
 	for _, volume := range volumes {
 		snapshot.TotalMB += volume.CapacityMB
 		snapshot.UsedMB += volume.UsedMB
@@ -23,9 +27,6 @@ func Summarize(volumes []Volume) Snapshot {
 			snapshot.Mounted++
 		}
 		if volume.Owner != "" {
-			if snapshot.ByOwnerMB == nil {
-				snapshot.ByOwnerMB = make(map[string]int64)
-			}
 			snapshot.ByOwnerMB[volume.Owner] += volume.CapacityMB
 		}
 	}
