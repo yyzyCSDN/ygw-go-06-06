@@ -69,10 +69,14 @@ func (s *Service) Mount(ctx context.Context, lease Lease, path string) error {
 }
 
 func (s *Service) Release(ctx context.Context, lease Lease) error {
-	s.mounts.Unmount(lease.VolumeID)
+	// Validate and apply the lease before touching the mount table. A caller
+	// presenting a stale or wrong token must be rejected with ErrInvalidLease
+	// without disturbing the volume's current mount, state, or quota, so the
+	// allocator's validation has to run (and succeed) first.
 	if err := s.allocator.Release(ctx, lease); err != nil {
 		return err
 	}
+	s.mounts.Unmount(lease.VolumeID)
 	s.journal.Add(Event{VolumeID: lease.VolumeID, Action: "release", Owner: lease.Owner, At: s.now()})
 	return nil
 }
